@@ -1,0 +1,35 @@
+name: Build Darner Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      - name: Compile Darner
+        run: cargo build --release --locked -p darner
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darner-Engine-V2-Windows
+          path: target/release/darner.exe
+          if-no-files-found: error
+          retention-days: 7
