@@ -11,25 +11,45 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Extract Darner source
+        shell: pwsh
+        run: |
+          Expand-Archive -Path "Darner-Engine-V2-source.zip" -DestinationPath "source" -Force
 
       - name: Install Rust
         run: |
           rustup toolchain install stable
           rustup default stable
-          rustc --version
           cargo --version
 
       - name: Compile Darner
-        run: cargo build --release --locked -p darner
+        shell: pwsh
+        run: |
+          $root = Get-ChildItem source -Recurse -Filter Cargo.toml |
+            Where-Object {
+              Test-Path (Join-Path $_.DirectoryName "crates")
+            } |
+            Select-Object -First 1
+
+          if (-not $root) {
+            throw "Darner workspace not found"
+          }
+
+          Set-Location $root.DirectoryName
+          cargo build --release --locked -p darner
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+          Copy-Item "target/release/darner.exe" "$env:GITHUB_WORKSPACE/darner.exe"
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: Darner-Engine-V2-Windows
-          path: target/release/darner.exe
+          path: darner.exe
           if-no-files-found: error
-          retention-days: 7
